@@ -1,13 +1,13 @@
 # abdiaziizaweis/accounting
 
-Version **2.1**. The package is a double-entry engine and a JSON API inside the host app. It does not ship UI. It does not seed mappings. It does not split tax or discount by itself.
+Version **2.2**. The package is a double-entry engine and a JSON API inside the host app. It does not ship UI. It does not seed mappings. It does not split tax or discount by itself.
 
-`1.0.x` tags are an older package. Use `^2.1`.
+`1.0.x` tags are an older package. Use `^2.2`.
 
 ## Install
 
 ```bash
-composer require abdiaziizaweis/accounting:^2.1
+composer require abdiaziizaweis/accounting:^2.2
 php artisan accounting:install
 ```
 
@@ -54,6 +54,8 @@ Payload keys are whatever your mapping lines name: `amount`, `cost`, `tax_amount
 ## Mapping
 
 `PUT /operations/{operationKey}` replaces the lines. The key may contain dots (`sale.recorded`).
+
+Optional: fill `config('accounting.operations')` with allowed keys and `sources`. When non-empty, replace rejects unknown keys/sources. Empty keeps open behavior.
 
 Each line: `account_key` or `account_id`, `side` (`debit` or `credit`), `amount_source`, optional `skip_when_zero`.
 

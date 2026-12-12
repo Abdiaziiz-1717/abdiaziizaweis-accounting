@@ -17,7 +17,7 @@ Suggested menu:
 This is the screen that turns documents into journals. Bootstrap leaves it empty.
 
 - `GET /operations` lists what you already saved (key, label, lines, amount sources).
-- `PUT /operations/{operationKey}` creates or replaces one operation. The key can contain dots (`sale.recorded`).
+- `PUT /operations/{operationKey}` creates or replaces one operation. The key can contain dots (`sale.recorded`). Prefer locking keys/sources with `config('accounting.operations')` and only editing listed operations in the UI.
 - `GET /accounts` fills the account dropdown.
 
 Each line: account, debit or credit, amount source (`amount`, `cost`, `tax_amount`, `discount_amount`, or a name you invent), skip when zero.

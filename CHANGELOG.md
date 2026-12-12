@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.2.0] - 2026-12-12
+
+- Optional host operation catalog via `config('accounting.operations')`.
+- When the catalog is non-empty, `OperationMappingService::replace()` rejects unknown operation keys and amount sources.
+- Empty catalog keeps the previous open behavior (any key/source allowed).
+
 ## [2.1.0] - 2026-11-24
 
 Stays on 2.x because `1.0.0`–`1.0.3` are already published with the old design. Packagist will not treat this cleanup as `1.0.0` again.

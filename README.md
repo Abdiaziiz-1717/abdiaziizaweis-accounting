@@ -2,10 +2,10 @@
 
 Double-entry accounting for Laravel. The package stores the chart of accounts, transactions, journals, transfers, and reports, and exposes them as a JSON API inside your app. It does not ship pages and it does not know your industry.
 
-**Current line: 2.1.** Tags `1.0.0`–`1.0.3` are an older design. Do not install those. `2.0.0` still contained leftovers removed in `2.1.0`.
+**Current line: 2.2.** Tags `1.0.0`–`1.0.3` are an older design. Do not install those. `2.0.0` still contained leftovers removed in `2.1.0`.
 
 ```bash
-composer require abdiaziizaweis/accounting:^2.1
+composer require abdiaziizaweis/accounting:^2.2
 php artisan accounting:install
 ```
 
@@ -37,8 +37,9 @@ Login is required (`accounting.middleware`, default `auth`). Permission Gates ar
 ## Posting
 
 1. Give each business event an operation key you choose, such as `sale.recorded`.
-2. In mapping setup, `PUT /operations/sale.recorded` with a label and lines. Each line is an account, `debit` or `credit`, and an `amount_source` (`amount`, `cost`, `tax_amount`, `discount_amount`, or any key you send).
-3. On the model, implement the document adapter and use `HasAccountingDocument`.
+2. Optionally lock keys/sources in `config/accounting.php` under `operations` (see Operation catalog below).
+3. In mapping setup, `PUT /operations/sale.recorded` with a label and lines. Each line is an account, `debit` or `credit`, and an `amount_source` (`amount`, `cost`, `tax_amount`, `discount_amount`, or any key you send).
+4. On the model, implement the document adapter and use `HasAccountingDocument`.
 
 `HasAccountingDocument` and `AccountingDocumentBridge::record()` are the same path.
 
@@ -65,6 +66,25 @@ Example lines for a sale:
 At least two lines. For each amount source, debit line count must equal credit line count. A missing or unbalanced map leaves the transaction `not_mapped`.
 
 `GET /operations` is the list for the mapping screen (label and amount sources come from saved rows).
+
+## Operation catalog
+
+By default `operations` is empty and any key/source is allowed. When the host fills it, `OperationMappingService::replace()` (and `PUT /operations/{key}`) only accepts listed keys and their `sources`.
+
+```php
+'operations' => [
+    'sale.recorded' => [
+        'label' => 'Sale recorded',
+        'sources' => ['amount', 'cost'],
+    ],
+    'sale.payment' => [
+        'label' => 'Sale payment',
+        'sources' => ['amount'],
+    ],
+],
+```
+
+Unknown keys or amount sources throw a validation error. Keep this list aligned with each model’s `getOperationKey()` and `getAccountingPayload()` keys.
 
 ## Commands
 

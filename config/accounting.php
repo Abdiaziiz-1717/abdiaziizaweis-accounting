@@ -66,4 +66,20 @@ return [
         'branches' => 'branches',
         'users' => 'users',
     ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Operation catalog (optional host contract)
+    |--------------------------------------------------------------------------
+    |
+    | Empty = any operation_key / amount_source is allowed (default).
+    | When filled, PUT/replace only accepts listed keys and their sources.
+    |
+    | Example:
+    | 'sale.recorded' => [
+    |     'label' => 'Sale recorded',
+    |     'sources' => ['amount', 'cost'],
+    | ],
+    */
+    'operations' => [],
 ];

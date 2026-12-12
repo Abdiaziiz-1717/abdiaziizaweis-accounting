@@ -11,6 +11,7 @@ use Abdiaziizaweis\Accounting\Services\AccountingDocumentBridge;
 use Abdiaziizaweis\Accounting\Services\AccountingMappingSeeder;
 use Abdiaziizaweis\Accounting\Services\OperationMappingService;
 use Abdiaziizaweis\Accounting\Tests\Support\FakeDocument;
+use Illuminate\Validation\ValidationException;
 
 class OperationMappingTest extends TestCase
 {
@@ -133,5 +134,74 @@ class OperationMappingTest extends TestCase
         $tx = AccountingTransaction::withoutGlobalScopes()->where('transactionable_id', 3)->first();
         $this->assertSame('not_mapped', $tx->status->value);
         $this->assertNull($tx->journal_entry_id);
+    }
+
+    public function test_catalog_rejects_unknown_operation_key(): void
+    {
+        app(AccountingMappingSeeder::class)->seedDefaultsForBranch(0, 0);
+
+        config([
+            'accounting.operations' => [
+                'sale.recorded' => [
+                    'label' => 'Sale recorded',
+                    'sources' => ['amount', 'cost'],
+                ],
+            ],
+        ]);
+
+        $this->expectException(ValidationException::class);
+
+        app(OperationMappingService::class)->replace('refund.recorded', [
+            ['account_key' => 'accounts_receivable', 'side' => 'debit', 'amount_source' => 'amount'],
+            ['account_key' => 'sales_revenue', 'side' => 'credit', 'amount_source' => 'amount'],
+        ]);
+    }
+
+    public function test_catalog_rejects_unknown_amount_source(): void
+    {
+        app(AccountingMappingSeeder::class)->seedDefaultsForBranch(0, 0);
+
+        config([
+            'accounting.operations' => [
+                'sale.recorded' => [
+                    'label' => 'Sale recorded',
+                    'sources' => ['amount', 'cost'],
+                ],
+            ],
+        ]);
+
+        try {
+            app(OperationMappingService::class)->replace('sale.recorded', [
+                ['account_key' => 'accounts_receivable', 'side' => 'debit', 'amount_source' => 'total'],
+                ['account_key' => 'sales_revenue', 'side' => 'credit', 'amount_source' => 'total'],
+            ]);
+            $this->fail('Expected ValidationException');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('lines.0.amount_source', $e->errors());
+        }
+    }
+
+    public function test_catalog_allows_listed_key_and_sources(): void
+    {
+        app(AccountingMappingSeeder::class)->seedDefaultsForBranch(0, 0);
+
+        config([
+            'accounting.operations' => [
+                'sale.recorded' => [
+                    'label' => 'Sale recorded',
+                    'sources' => ['amount', 'cost'],
+                ],
+            ],
+        ]);
+
+        $mapping = app(OperationMappingService::class)->replace('sale.recorded', [
+            ['account_key' => 'accounts_receivable', 'side' => 'debit', 'amount_source' => 'amount'],
+            ['account_key' => 'sales_revenue', 'side' => 'credit', 'amount_source' => 'amount'],
+            ['account_key' => 'cost_of_sales', 'side' => 'debit', 'amount_source' => 'cost', 'skip_when_zero' => true],
+            ['account_key' => 'inventory_asset', 'side' => 'credit', 'amount_source' => 'cost', 'skip_when_zero' => true],
+        ], null, true);
+
+        $this->assertSame('sale.recorded', $mapping->operation_key);
+        $this->assertTrue((bool) $mapping->is_enabled);
     }
 }

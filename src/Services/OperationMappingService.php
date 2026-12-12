@@ -5,6 +5,7 @@ namespace Abdiaziizaweis\Accounting\Services;
 use Abdiaziizaweis\Accounting\Contracts\AccountingContextInterface;
 use Abdiaziizaweis\Accounting\Database\Migration\TenancySchemaHelper;
 use Abdiaziizaweis\Accounting\Models\AccountingOperationMapping;
+use Abdiaziizaweis\Accounting\Support\OperationCatalog;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -19,6 +20,8 @@ class OperationMappingService
      */
     public function replace(string $operationKey, array $lines, ?string $label = null, ?bool $isEnabled = null): AccountingOperationMapping
     {
+        $this->assertCatalogAllowsKey($operationKey);
+
         $normalized = [];
         foreach (array_values($lines) as $index => $line) {
             $accountId = isset($line['account_id']) ? (int) $line['account_id'] : null;
@@ -42,6 +45,8 @@ class OperationMappingService
                     "lines.{$index}.amount_source" => ['Amount source is required (amount, tax_amount, cost, …).'],
                 ]);
             }
+
+            $this->assertCatalogAllowsSource($operationKey, $source, $index);
 
             if ($accountKey) {
                 $resolved = $this->compiler->resolveAccountId(null, $accountKey);
@@ -111,5 +116,36 @@ class OperationMappingService
 
             return $mapping->fresh('lines.account');
         });
+    }
+
+    protected function assertCatalogAllowsKey(string $operationKey): void
+    {
+        if (! OperationCatalog::isEnforced()) {
+            return;
+        }
+
+        if (! OperationCatalog::has($operationKey)) {
+            throw ValidationException::withMessages([
+                'operation_key' => [
+                    "Operation key '{$operationKey}' is not in config('accounting.operations'). Allowed: ".implode(', ', OperationCatalog::keys()).'.',
+                ],
+            ]);
+        }
+    }
+
+    protected function assertCatalogAllowsSource(string $operationKey, string $source, int $index): void
+    {
+        if (! OperationCatalog::isEnforced()) {
+            return;
+        }
+
+        if (! OperationCatalog::allowsSource($operationKey, $source)) {
+            $allowed = OperationCatalog::sources($operationKey);
+            throw ValidationException::withMessages([
+                "lines.{$index}.amount_source" => [
+                    "Amount source '{$source}' is not allowed for '{$operationKey}'. Allowed: ".implode(', ', $allowed).'.',
+                ],
+            ]);
+        }
     }
 }
