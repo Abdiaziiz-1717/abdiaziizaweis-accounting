@@ -2,8 +2,10 @@
 
 use Abdiaziizaweis\Accounting\Http\Controllers\AccountingAccountController;
 use Abdiaziizaweis\Accounting\Http\Controllers\AccountingBootstrapController;
+use Abdiaziizaweis\Accounting\Http\Controllers\AccountingExpenseCategoryMappingController;
 use Abdiaziizaweis\Accounting\Http\Controllers\AccountingHealthController;
 use Abdiaziizaweis\Accounting\Http\Controllers\AccountingJournalEntryController;
+use Abdiaziizaweis\Accounting\Http\Controllers\AccountingPaymentMethodMappingController;
 use Abdiaziizaweis\Accounting\Http\Controllers\AccountingReportController;
 use Abdiaziizaweis\Accounting\Http\Controllers\AccountingSettingsController;
 use Abdiaziizaweis\Accounting\Http\Controllers\AccountingTransactionController;
@@ -54,6 +56,12 @@ Route::get('/operations/{operationKey}', [OperationMappingController::class, 'sh
     ->where('operationKey', '.*');
 Route::put('/operations/{operationKey}', [OperationMappingController::class, 'replace'])
     ->where('operationKey', '.*');
+
+Route::get('/payment-method-mappings', [AccountingPaymentMethodMappingController::class, 'index']);
+Route::post('/payment-method-mappings/upsert', [AccountingPaymentMethodMappingController::class, 'upsert']);
+
+Route::get('/expense-category-mappings', [AccountingExpenseCategoryMappingController::class, 'index']);
+Route::post('/expense-category-mappings/upsert', [AccountingExpenseCategoryMappingController::class, 'upsert']);
 
 Route::get('/transfers', [AccountingTransferController::class, 'index']);
 Route::post('/transfers', [AccountingTransferController::class, 'store']);

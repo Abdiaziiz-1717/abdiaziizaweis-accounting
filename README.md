@@ -2,10 +2,10 @@
 
 Double-entry accounting for Laravel. The package stores the chart of accounts, transactions, journals, transfers, and reports, and exposes them as a JSON API inside your app. It does not ship pages and it does not know your industry.
 
-**Current line: 2.2.** Tags `1.0.0`–`1.0.3` are an older design. Do not install those. `2.0.0` still contained leftovers removed in `2.1.0`.
+**Current line: 2.3.** Tags `1.0.0`–`1.0.3` are an older design. Do not install those. `2.0.0` still contained leftovers removed in `2.1.0`.
 
 ```bash
-composer require abdiaziizaweis/accounting:^2.2
+composer require abdiaziizaweis/accounting:^2.3
 php artisan accounting:install
 ```
 
@@ -85,6 +85,15 @@ By default `operations` is empty and any key/source is allowed. When the host fi
 ```
 
 Unknown keys or amount sources throw a validation error. Keep this list aligned with each model’s `getOperationKey()` and `getAccountingPayload()` keys.
+
+## Payment method & expense category maps
+
+Same idea as Maamuus:
+
+- `GET /payment-method-mappings` / `POST /payment-method-mappings/upsert` — per payment method, sales debit/credit (money in) and optional purchase debit/credit (money out).
+- `GET /expense-category-mappings` / `POST /expense-category-mappings/upsert` — per expense category, debit/credit pair.
+
+When a document payload includes `payment_method_id` or `expense_category_id`, auto-map uses those tables **before** the operation-key line map. Put the ids in `getAccountingPayload()`.
 
 ## Commands
 

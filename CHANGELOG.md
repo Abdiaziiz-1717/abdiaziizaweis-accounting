@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.3.0] - 2026-12-13
+
+- Restored Maamuus-style **payment method mappings** and **expense category mappings** (package-owned tables + API).
+- Auto-map priority: explicit accounts → expense-category map → payment-method map → operation mapping lines.
+- Routes: `GET/POST …/payment-method-mappings`, `GET/POST …/expense-category-mappings/upsert`.
+- Host documents should put `payment_method_id` / `expense_category_id` in the accounting payload when those maps should apply.
+
 ## [2.2.0] - 2026-12-12
 
 - Optional host operation catalog via `config('accounting.operations')`.

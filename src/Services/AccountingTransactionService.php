@@ -23,6 +23,7 @@ class AccountingTransactionService
         protected AccountingJournalService $journals,
         protected AccountingPeriodGuard $periodGuard,
         protected OperationMappingCompiler $operationMappings,
+        protected AccountingMappingResolver $mappingResolver,
     ) {}
 
     /**
@@ -204,12 +205,22 @@ class AccountingTransactionService
     }
 
     /**
-     * Attempt to auto-map a transaction using document / payment / expense mappings.
+     * Attempt to auto-map a transaction.
+     *
+     * Priority (Maamuus-style):
+     *  1. Explicit debit/credit hints
+     *  2. Expense-category map (payload/hints expense_category_id)
+     *  3. Payment-method map (payload/hints payment_method_id)
+     *  4. Operation mapping lines
      *
      * @param  array{
      *     document_type?: ?string,
      *     debit_account_id?: ?int,
      *     credit_account_id?: ?int,
+     *     payment_method_id?: ?int,
+     *     expense_category_id?: ?int,
+     *     payment_side?: ?string,
+     *     payload?: array<string, mixed>,
      * }  $hints
      */
     public function tryAutoMap(AccountingTransaction $tx, array $hints = []): AccountingTransaction
@@ -223,6 +234,9 @@ class AccountingTransactionService
         }
 
         $payload = is_array($tx->payload) ? $tx->payload : [];
+        if (isset($hints['payload']) && is_array($hints['payload'])) {
+            $payload = array_merge($payload, $hints['payload']);
+        }
         if (! array_key_exists('amount', $payload)) {
             $payload['amount'] = (float) $tx->amount;
         }
@@ -233,12 +247,39 @@ class AccountingTransactionService
             $payload['discount_amount'] = (float) ($tx->discount_amount ?? 0);
         }
 
+        $expenseCategoryId = isset($hints['expense_category_id'])
+            ? (int) $hints['expense_category_id']
+            : (isset($payload['expense_category_id']) ? (int) $payload['expense_category_id'] : null);
+        $paymentMethodId = isset($hints['payment_method_id'])
+            ? (int) $hints['payment_method_id']
+            : (isset($payload['payment_method_id']) ? (int) $payload['payment_method_id'] : null);
+        $paymentSide = (string) ($hints['payment_side'] ?? $payload['payment_side'] ?? $this->inferPaymentSide((string) $tx->type));
+
+        $resolved = $this->mappingResolver->resolve(
+            $paymentMethodId && $paymentMethodId > 0 ? $paymentMethodId : null,
+            $expenseCategoryId && $expenseCategoryId > 0 ? $expenseCategoryId : null,
+            $paymentSide,
+        );
+        if ($resolved) {
+            return $this->mapWithAccounts($tx, $resolved['debit_account_id'], $resolved['credit_account_id']);
+        }
+
         $compiled = $this->operationMappings->compile((string) $tx->type, $payload);
         if ($compiled['status'] !== 'ready') {
             return $tx;
         }
 
         return $this->mapWithLines($tx, $compiled['lines']);
+    }
+
+    protected function inferPaymentSide(string $operationKey): string
+    {
+        $key = strtolower($operationKey);
+        if (str_contains($key, 'purchase')) {
+            return 'purchase';
+        }
+
+        return 'sales';
     }
 
     /**

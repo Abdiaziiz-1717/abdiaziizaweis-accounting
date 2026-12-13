@@ -33,6 +33,19 @@ abstract class TestCase extends Orchestra
             $table->timestamps();
         });
 
+        Schema::create('payment_methods', function (Blueprint $table) {
+            $table->id();
+            $table->string('name');
+            $table->boolean('is_active')->default(true);
+            $table->timestamps();
+        });
+
+        Schema::create('expense_categories', function (Blueprint $table) {
+            $table->id();
+            $table->string('name');
+            $table->timestamps();
+        });
+
         $this->loadMigrationsFrom(__DIR__.'/../database/migrations');
     }
 }
