@@ -86,4 +86,19 @@ return [
     | ],
     */
     'operations' => [],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Payment-method operations (host contract)
+    |--------------------------------------------------------------------------
+    |
+    | Which operation keys use payment-method account maps.
+    | Each key must also exist in `operations` when that catalog is filled.
+    |
+    | Example:
+    | ['sale.payment', 'purchase.payment']
+    | or
+    | 'sale.payment' => ['label' => 'Sale payment'],
+    */
+    'payment_method_operations' => [],
 ];

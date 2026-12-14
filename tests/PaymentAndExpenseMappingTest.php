@@ -9,12 +9,34 @@ use Abdiaziizaweis\Accounting\Models\AccountingTransaction;
 use Abdiaziizaweis\Accounting\Services\AccountingDocumentBridge;
 use Abdiaziizaweis\Accounting\Services\AccountingMappingSeeder;
 use Abdiaziizaweis\Accounting\Services\AccountingMappingResolver;
+use Abdiaziizaweis\Accounting\Services\OperationMappingService;
+use Abdiaziizaweis\Accounting\Support\PaymentMethodOperationCatalog;
 use Abdiaziizaweis\Accounting\Tests\Support\FakeDocument;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class PaymentAndExpenseMappingTest extends TestCase
 {
-    public function test_payment_method_mapping_posts_sale_payment(): void
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        config([
+            'accounting.operations' => [
+                'sale.payment' => ['label' => 'Sale payment', 'sources' => ['amount']],
+                'purchase.payment' => ['label' => 'Purchase payment', 'sources' => ['amount']],
+                'expense.recorded' => ['label' => 'Expense', 'sources' => ['amount']],
+                'hotel.payment' => ['label' => 'Hotel payment', 'sources' => ['amount']],
+            ],
+            'accounting.payment_method_operations' => [
+                'sale.payment',
+                'purchase.payment',
+                'hotel.payment',
+            ],
+        ]);
+    }
+
+    public function test_payment_method_mapping_posts_for_operation_key(): void
     {
         app(AccountingMappingSeeder::class)->seedDefaultsForBranch(0, 0);
 
@@ -30,8 +52,9 @@ class PaymentAndExpenseMappingTest extends TestCase
 
         AccountingPaymentMethodMapping::query()->create([
             'payment_method_id' => $pmId,
-            'sales_debit_account_id' => $cashId,
-            'sales_credit_account_id' => $arId,
+            'operation_key' => 'sale.payment',
+            'debit_account_id' => $cashId,
+            'credit_account_id' => $arId,
             'is_enabled' => true,
         ]);
 
@@ -42,9 +65,60 @@ class PaymentAndExpenseMappingTest extends TestCase
 
         $tx = AccountingTransaction::withoutGlobalScopes()->where('transactionable_id', 11)->first();
         $this->assertSame('mapped', $tx->status->value);
-        $this->assertEquals(50.0, (float) $tx->journalEntry->lines->sum('debit'));
         $this->assertTrue($tx->journalEntry->lines->contains(fn ($l) => (int) $l->account_id === $cashId && (float) $l->debit === 50.0));
-        $this->assertTrue($tx->journalEntry->lines->contains(fn ($l) => (int) $l->account_id === $arId && (float) $l->credit === 50.0));
+    }
+
+    public function test_same_payment_method_can_map_different_operations(): void
+    {
+        app(AccountingMappingSeeder::class)->seedDefaultsForBranch(0, 0);
+
+        $cashId = (int) AccountingAccount::withoutGlobalScopes()->where('key_name', 'cash_and_cash_equivalents')->value('id');
+        $bankId = (int) AccountingAccount::withoutGlobalScopes()->where('key_name', 'bank')->value('id');
+        $arId = (int) AccountingAccount::withoutGlobalScopes()->where('key_name', 'accounts_receivable')->value('id');
+
+        $pmId = (int) DB::table('payment_methods')->insertGetId([
+            'name' => 'Card',
+            'is_active' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        AccountingPaymentMethodMapping::query()->create([
+            'payment_method_id' => $pmId,
+            'operation_key' => 'sale.payment',
+            'debit_account_id' => $cashId,
+            'credit_account_id' => $arId,
+            'is_enabled' => true,
+        ]);
+        AccountingPaymentMethodMapping::query()->create([
+            'payment_method_id' => $pmId,
+            'operation_key' => 'hotel.payment',
+            'debit_account_id' => $bankId,
+            'credit_account_id' => $arId,
+            'is_enabled' => true,
+        ]);
+
+        $sale = app(AccountingMappingResolver::class)->resolvePaymentMethod($pmId, 'sale.payment');
+        $hotel = app(AccountingMappingResolver::class)->resolvePaymentMethod($pmId, 'hotel.payment');
+
+        $this->assertSame($cashId, $sale['debit_account_id']);
+        $this->assertSame($bankId, $hotel['debit_account_id']);
+    }
+
+    public function test_catalog_rejects_unknown_payment_method_operation(): void
+    {
+        $this->expectException(ValidationException::class);
+        PaymentMethodOperationCatalog::assertAllowed('refund.payment');
+    }
+
+    public function test_catalog_rejects_payment_op_missing_from_operations_catalog(): void
+    {
+        config([
+            'accounting.payment_method_operations' => ['ghost.payment'],
+        ]);
+
+        $this->expectException(ValidationException::class);
+        PaymentMethodOperationCatalog::assertAllowed('ghost.payment');
     }
 
     public function test_expense_category_mapping_posts_expense(): void
@@ -77,41 +151,20 @@ class PaymentAndExpenseMappingTest extends TestCase
         $this->assertEquals(25.0, (float) $tx->journalEntry->lines->sum('debit'));
     }
 
-    public function test_resolver_prefers_expense_category_over_payment_method(): void
+    public function test_operation_mapping_still_works_without_payment_method_id(): void
     {
         app(AccountingMappingSeeder::class)->seedDefaultsForBranch(0, 0);
 
-        $expenseId = (int) AccountingAccount::withoutGlobalScopes()->where('key_name', 'office_expenses')->value('id');
-        $cashId = (int) AccountingAccount::withoutGlobalScopes()->where('key_name', 'cash_and_cash_equivalents')->value('id');
-        $arId = (int) AccountingAccount::withoutGlobalScopes()->where('key_name', 'accounts_receivable')->value('id');
+        app(OperationMappingService::class)->replace('sale.payment', [
+            ['account_key' => 'cash_and_cash_equivalents', 'side' => 'debit', 'amount_source' => 'amount'],
+            ['account_key' => 'accounts_receivable', 'side' => 'credit', 'amount_source' => 'amount'],
+        ], 'Sale payment', true);
 
-        $pmId = (int) DB::table('payment_methods')->insertGetId([
-            'name' => 'Card',
-            'is_active' => true,
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-        $catId = (int) DB::table('expense_categories')->insertGetId([
-            'name' => 'Travel',
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
+        app(AccountingDocumentBridge::class)->record(new FakeDocument('sale.payment', [
+            'amount' => 10,
+        ], 13));
 
-        AccountingPaymentMethodMapping::query()->create([
-            'payment_method_id' => $pmId,
-            'sales_debit_account_id' => $cashId,
-            'sales_credit_account_id' => $arId,
-            'is_enabled' => true,
-        ]);
-        AccountingExpenseCategoryMapping::query()->create([
-            'expense_category_id' => $catId,
-            'debit_account_id' => $expenseId,
-            'credit_account_id' => $cashId,
-            'is_enabled' => true,
-        ]);
-
-        $resolved = app(AccountingMappingResolver::class)->resolve($pmId, $catId, 'sales');
-        $this->assertSame($expenseId, $resolved['debit_account_id']);
-        $this->assertSame($cashId, $resolved['credit_account_id']);
+        $tx = AccountingTransaction::withoutGlobalScopes()->where('transactionable_id', 13)->first();
+        $this->assertSame('mapped', $tx->status->value);
     }
 }

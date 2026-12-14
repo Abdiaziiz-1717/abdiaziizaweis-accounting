@@ -1,13 +1,13 @@
 # abdiaziizaweis/accounting
 
-Version **2.3**. The package is a double-entry engine and a JSON API inside the host app. It does not ship UI. It does not seed operation mappings. It does not split tax or discount by itself.
+Version **2.4**. The package is a double-entry engine and a JSON API inside the host app. It does not ship UI. It does not seed operation mappings. It does not split tax or discount by itself.
 
-`1.0.x` tags are an older package. Use `^2.3`.
+`1.0.x` tags are an older package. Use `^2.4`.
 
 ## Install
 
 ```bash
-composer require abdiaziizaweis/accounting:^2.3
+composer require abdiaziizaweis/accounting:^2.4
 php artisan accounting:install
 ```
 
@@ -57,7 +57,7 @@ Payload keys are whatever your mapping lines name: `amount`, `cost`, `tax_amount
 
 Optional: fill `config('accounting.operations')` with allowed keys and `sources`. When non-empty, replace rejects unknown keys/sources. Empty keeps open behavior.
 
-Payment method maps and expense category maps (Maamuus-style) live in package tables. Put `payment_method_id` / `expense_category_id` on the document payload; auto-map uses them before operation lines.
+Payment method maps are per `(payment_method_id, operation_key)`. Host lists allowed keys in `payment_method_operations` (must be real keys when `operations` is set). Expense category maps are per category. Put `payment_method_id` / `expense_category_id` on the document payload; auto-map uses them before operation lines.
 
 Each line: `account_key` or `account_id`, `side` (`debit` or `credit`), `amount_source`, optional `skip_when_zero`.
 

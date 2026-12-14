@@ -16,10 +16,9 @@ class AccountingPaymentMethodMapping extends Model
         'organization_id',
         'branch_id',
         'payment_method_id',
-        'sales_debit_account_id',
-        'sales_credit_account_id',
-        'purchase_debit_account_id',
-        'purchase_credit_account_id',
+        'operation_key',
+        'debit_account_id',
+        'credit_account_id',
         'is_enabled',
     ];
 
@@ -36,23 +35,13 @@ class AccountingPaymentMethodMapping extends Model
         return $this->belongsTo($model, 'payment_method_id');
     }
 
-    public function salesDebitAccount(): BelongsTo
+    public function debitAccount(): BelongsTo
     {
-        return $this->belongsTo(AccountingAccount::class, 'sales_debit_account_id');
+        return $this->belongsTo(AccountingAccount::class, 'debit_account_id');
     }
 
-    public function salesCreditAccount(): BelongsTo
+    public function creditAccount(): BelongsTo
     {
-        return $this->belongsTo(AccountingAccount::class, 'sales_credit_account_id');
-    }
-
-    public function purchaseDebitAccount(): BelongsTo
-    {
-        return $this->belongsTo(AccountingAccount::class, 'purchase_debit_account_id');
-    }
-
-    public function purchaseCreditAccount(): BelongsTo
-    {
-        return $this->belongsTo(AccountingAccount::class, 'purchase_credit_account_id');
+        return $this->belongsTo(AccountingAccount::class, 'credit_account_id');
     }
 }

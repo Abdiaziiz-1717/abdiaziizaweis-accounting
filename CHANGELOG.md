@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.4.0] - 2026-12-14
+
+- Payment method maps are now **per operation key** (`payment_method_id` + `operation_key` → debit/credit).
+- Host declares allowed keys in `config(accounting.payment_method_operations)`.
+- Package validates each key is listed there and, when `accounting.operations` is set, is a real operation key.
+- Auto-map resolves payment methods by the transaction’s operation key (e.g. `sale.payment`, `hotel.payment`).
+
 ## [2.3.0] - 2026-12-13
 
 - Restored Maamuus-style **payment method mappings** and **expense category mappings** (package-owned tables + API).

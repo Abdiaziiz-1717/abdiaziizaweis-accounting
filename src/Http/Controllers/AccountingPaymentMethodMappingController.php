@@ -7,11 +7,13 @@ use Abdiaziizaweis\Accounting\Database\Migration\TenancySchemaHelper;
 use Abdiaziizaweis\Accounting\Http\Traits\ApiResponseTrait;
 use Abdiaziizaweis\Accounting\Models\AccountingPaymentMethodMapping;
 use Abdiaziizaweis\Accounting\Services\AccountingMappingResolver;
+use Abdiaziizaweis\Accounting\Support\PaymentMethodOperationCatalog;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class AccountingPaymentMethodMappingController extends Controller
 {
@@ -26,15 +28,20 @@ class AccountingPaymentMethodMappingController extends Controller
         $rows = AccountingPaymentMethodMapping::query()
             ->with([
                 'paymentMethod',
-                'salesDebitAccount:id,name,number,key_name',
-                'salesCreditAccount:id,name,number,key_name',
-                'purchaseDebitAccount:id,name,number,key_name',
-                'purchaseCreditAccount:id,name,number,key_name',
+                'debitAccount:id,name,number,key_name',
+                'creditAccount:id,name,number,key_name',
             ])
             ->orderBy('payment_method_id')
+            ->orderBy('operation_key')
             ->get();
 
-        return $this->successResponse($rows);
+        return $this->successResponse([
+            'allowed_operations' => collect(PaymentMethodOperationCatalog::keys())->map(fn (string $key) => [
+                'operation_key' => $key,
+                'label' => PaymentMethodOperationCatalog::label($key),
+            ])->values(),
+            'mappings' => $rows,
+        ]);
     }
 
     public function upsert(Request $request)
@@ -56,24 +63,39 @@ class AccountingPaymentMethodMappingController extends Controller
             $pmRule = Rule::exists($pmTable, 'id')->whereNull('deleted_at');
         }
 
+        $allowedOps = PaymentMethodOperationCatalog::keys();
+        if ($allowedOps === []) {
+            throw ValidationException::withMessages([
+                'mappings' => ['Configure config(accounting.payment_method_operations) before saving payment method maps.'],
+            ]);
+        }
+
         $validated = $request->validate([
             'mappings' => ['required', 'array', 'min:1'],
             'mappings.*.payment_method_id' => ['required', 'integer', $pmRule],
-            'mappings.*.sales_debit_account_id' => ['required', 'integer', $accountRule],
-            'mappings.*.sales_credit_account_id' => ['required', 'integer', $accountRule],
-            'mappings.*.purchase_debit_account_id' => [
-                'nullable', 'integer', 'required_with:mappings.*.purchase_credit_account_id', $accountRule,
-            ],
-            'mappings.*.purchase_credit_account_id' => [
-                'nullable', 'integer', 'required_with:mappings.*.purchase_debit_account_id', $accountRule,
-            ],
+            'mappings.*.operation_key' => ['required', 'string', 'max:120', Rule::in($allowedOps)],
+            'mappings.*.debit_account_id' => ['required', 'integer', $accountRule],
+            'mappings.*.credit_account_id' => ['required', 'integer', $accountRule],
             'mappings.*.is_enabled' => ['sometimes', 'boolean'],
         ]);
+
+        foreach ($validated['mappings'] as $index => $row) {
+            try {
+                PaymentMethodOperationCatalog::assertAllowed($row['operation_key']);
+            } catch (ValidationException $e) {
+                throw ValidationException::withMessages([
+                    "mappings.{$index}.operation_key" => $e->errors()['operation_key'] ?? ['Invalid operation key.'],
+                ]);
+            }
+        }
 
         $rows = DB::transaction(function () use ($validated, $orgId, $branchId) {
             $saved = [];
             foreach ($validated['mappings'] as $row) {
-                $match = ['payment_method_id' => $row['payment_method_id']];
+                $match = [
+                    'payment_method_id' => $row['payment_method_id'],
+                    'operation_key' => $row['operation_key'],
+                ];
                 if (TenancySchemaHelper::usesBranchId()) {
                     $match['branch_id'] = $branchId;
                 } elseif (TenancySchemaHelper::usesOrganizationId()) {
@@ -85,10 +107,8 @@ class AccountingPaymentMethodMappingController extends Controller
                     TenancySchemaHelper::filterTenantAttributes([
                         'organization_id' => $orgId,
                         'branch_id' => $branchId,
-                        'sales_debit_account_id' => $row['sales_debit_account_id'],
-                        'sales_credit_account_id' => $row['sales_credit_account_id'],
-                        'purchase_debit_account_id' => $row['purchase_debit_account_id'] ?? null,
-                        'purchase_credit_account_id' => $row['purchase_credit_account_id'] ?? null,
+                        'debit_account_id' => $row['debit_account_id'],
+                        'credit_account_id' => $row['credit_account_id'],
                         'is_enabled' => $row['is_enabled'] ?? true,
                     ])
                 );
@@ -103,10 +123,8 @@ class AccountingPaymentMethodMappingController extends Controller
             AccountingPaymentMethodMapping::query()
                 ->with([
                     'paymentMethod',
-                    'salesDebitAccount:id,name,number,key_name',
-                    'salesCreditAccount:id,name,number,key_name',
-                    'purchaseDebitAccount:id,name,number,key_name',
-                    'purchaseCreditAccount:id,name,number,key_name',
+                    'debitAccount:id,name,number,key_name',
+                    'creditAccount:id,name,number,key_name',
                 ])
                 ->whereIn('id', collect($rows)->pluck('id'))
                 ->get(),

@@ -2,10 +2,10 @@
 
 Double-entry accounting for Laravel. The package stores the chart of accounts, transactions, journals, transfers, and reports, and exposes them as a JSON API inside your app. It does not ship pages and it does not know your industry.
 
-**Current line: 2.3.** Tags `1.0.0`–`1.0.3` are an older design. Do not install those. `2.0.0` still contained leftovers removed in `2.1.0`.
+**Current line: 2.4.** Tags `1.0.0`–`1.0.3` are an older design. Do not install those. `2.0.0` still contained leftovers removed in `2.1.0`.
 
 ```bash
-composer require abdiaziizaweis/accounting:^2.3
+composer require abdiaziizaweis/accounting:^2.4
 php artisan accounting:install
 ```
 
@@ -88,12 +88,11 @@ Unknown keys or amount sources throw a validation error. Keep this list aligned 
 
 ## Payment method & expense category maps
 
-Same idea as Maamuus:
-
-- `GET /payment-method-mappings` / `POST /payment-method-mappings/upsert` — per payment method, sales debit/credit (money in) and optional purchase debit/credit (money out).
+- Host lists which operations use payment-method maps in `config(accounting.payment_method_operations)` (e.g. `sale.payment`, `purchase.payment`, `hotel.payment`). Those keys must also exist in `accounting.operations` when that catalog is filled.
+- `GET /payment-method-mappings` / `POST /payment-method-mappings/upsert` — one debit/credit pair per `(payment_method_id, operation_key)`.
 - `GET /expense-category-mappings` / `POST /expense-category-mappings/upsert` — per expense category, debit/credit pair.
 
-When a document payload includes `payment_method_id` or `expense_category_id`, auto-map uses those tables **before** the operation-key line map. Put the ids in `getAccountingPayload()`.
+When a document payload includes `payment_method_id` (and the tx operation key is listed), or `expense_category_id`, auto-map uses those tables **before** the operation-key line map.
 
 ## Commands
 

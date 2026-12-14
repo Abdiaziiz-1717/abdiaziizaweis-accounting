@@ -219,7 +219,6 @@ class AccountingTransactionService
      *     credit_account_id?: ?int,
      *     payment_method_id?: ?int,
      *     expense_category_id?: ?int,
-     *     payment_side?: ?string,
      *     payload?: array<string, mixed>,
      * }  $hints
      */
@@ -253,33 +252,23 @@ class AccountingTransactionService
         $paymentMethodId = isset($hints['payment_method_id'])
             ? (int) $hints['payment_method_id']
             : (isset($payload['payment_method_id']) ? (int) $payload['payment_method_id'] : null);
-        $paymentSide = (string) ($hints['payment_side'] ?? $payload['payment_side'] ?? $this->inferPaymentSide((string) $tx->type));
+        $operationKey = (string) $tx->type;
 
         $resolved = $this->mappingResolver->resolve(
             $paymentMethodId && $paymentMethodId > 0 ? $paymentMethodId : null,
             $expenseCategoryId && $expenseCategoryId > 0 ? $expenseCategoryId : null,
-            $paymentSide,
+            $operationKey !== '' ? $operationKey : null,
         );
         if ($resolved) {
             return $this->mapWithAccounts($tx, $resolved['debit_account_id'], $resolved['credit_account_id']);
         }
 
-        $compiled = $this->operationMappings->compile((string) $tx->type, $payload);
+        $compiled = $this->operationMappings->compile($operationKey, $payload);
         if ($compiled['status'] !== 'ready') {
             return $tx;
         }
 
         return $this->mapWithLines($tx, $compiled['lines']);
-    }
-
-    protected function inferPaymentSide(string $operationKey): string
-    {
-        $key = strtolower($operationKey);
-        if (str_contains($key, 'purchase')) {
-            return 'purchase';
-        }
-
-        return 'sales';
     }
 
     /**

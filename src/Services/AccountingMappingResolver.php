@@ -5,10 +5,11 @@ namespace Abdiaziizaweis\Accounting\Services;
 use Abdiaziizaweis\Accounting\Database\Migration\TenancySchemaHelper;
 use Abdiaziizaweis\Accounting\Models\AccountingExpenseCategoryMapping;
 use Abdiaziizaweis\Accounting\Models\AccountingPaymentMethodMapping;
+use Abdiaziizaweis\Accounting\Support\PaymentMethodOperationCatalog;
 use Illuminate\Support\Facades\Cache;
 
 /**
- * Resolve Maamuus-style payment-method and expense-category account pairs.
+ * Resolve payment-method (per operation key) and expense-category account pairs.
  */
 class AccountingMappingResolver
 {
@@ -23,17 +24,18 @@ class AccountingMappingResolver
     /**
      * @return array{debit_account_id: int, credit_account_id: int}|null
      */
-    public function resolvePaymentMethod(int $paymentMethodId, string $side = 'sales'): ?array
+    public function resolvePaymentMethod(int $paymentMethodId, string $operationKey): ?array
     {
-        if (! in_array($side, ['sales', 'purchase'], true)) {
+        if (! PaymentMethodOperationCatalog::has($operationKey)) {
             return null;
         }
 
-        $cacheKey = $this->entryKey('pm', (string) $paymentMethodId, $side);
+        $cacheKey = $this->entryKey('pm', (string) $paymentMethodId, $operationKey);
 
-        $payload = Cache::remember($cacheKey, self::CACHE_TTL_SECONDS, function () use ($paymentMethodId, $side) {
+        $payload = Cache::remember($cacheKey, self::CACHE_TTL_SECONDS, function () use ($paymentMethodId, $operationKey) {
             $mapping = AccountingPaymentMethodMapping::query()
                 ->where('payment_method_id', $paymentMethodId)
+                ->where('operation_key', $operationKey)
                 ->where('is_enabled', true)
                 ->first();
 
@@ -41,20 +43,9 @@ class AccountingMappingResolver
                 return null;
             }
 
-            if ($side === 'purchase') {
-                if (! $mapping->purchase_debit_account_id || ! $mapping->purchase_credit_account_id) {
-                    return null;
-                }
-
-                return [
-                    'debit_account_id' => (int) $mapping->purchase_debit_account_id,
-                    'credit_account_id' => (int) $mapping->purchase_credit_account_id,
-                ];
-            }
-
             return [
-                'debit_account_id' => (int) $mapping->sales_debit_account_id,
-                'credit_account_id' => (int) $mapping->sales_credit_account_id,
+                'debit_account_id' => (int) $mapping->debit_account_id,
+                'credit_account_id' => (int) $mapping->credit_account_id,
             ];
         });
 
@@ -88,11 +79,11 @@ class AccountingMappingResolver
     }
 
     /**
-     * Priority: expense category → payment method. Operation maps are handled separately.
+     * Priority: expense category → payment method for the transaction operation key.
      *
      * @return array{debit_account_id: int, credit_account_id: int}|null
      */
-    public function resolve(?int $paymentMethodId, ?int $expenseCategoryId, string $paymentSide = 'sales'): ?array
+    public function resolve(?int $paymentMethodId, ?int $expenseCategoryId, ?string $operationKey = null): ?array
     {
         if ($expenseCategoryId) {
             $result = $this->resolveExpenseCategory($expenseCategoryId);
@@ -101,8 +92,8 @@ class AccountingMappingResolver
             }
         }
 
-        if ($paymentMethodId) {
-            $result = $this->resolvePaymentMethod($paymentMethodId, $paymentSide);
+        if ($paymentMethodId && $operationKey) {
+            $result = $this->resolvePaymentMethod($paymentMethodId, $operationKey);
             if ($result) {
                 return $result;
             }
