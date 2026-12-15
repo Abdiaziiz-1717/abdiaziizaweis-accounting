@@ -17,6 +17,12 @@ return [
     */
     'tenancy_mode' => 'single_tenant',
 
+    /*
+    | When true, a super-admin user with no organization_id may access any branch.
+    | Default false — org-less super-admins are denied branch access.
+    */
+    'allow_global_super_admin' => false,
+
     'currency' => 'USD',
 
     /* First month of fiscal year (1–12). */
@@ -38,6 +44,32 @@ return [
         ResolveAccountingContext::class,
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Optional permission gates on destructive routes
+    |--------------------------------------------------------------------------
+    |
+    | When enabled=true, write/destructive routes require the mapped Gate/ability
+    | via the `accounting.permission` middleware. Read routes stay auth-only.
+    | Default remains off so small apps keep working with login alone.
+    */
+    'permissions' => [
+        'enabled' => false,
+        'map' => [
+            'bootstrap' => 'accounting.bootstrap',
+            'settings.write' => 'accounting.settings',
+            'settings.close' => 'accounting.close_books',
+            'accounts.write' => 'accounting.accounts',
+            'journals.write' => 'accounting.journals',
+            'transactions.map' => 'accounting.map',
+            'transactions.unmap' => 'accounting.unmap',
+            'operations.write' => 'accounting.operations',
+            'payment_method_mappings.write' => 'accounting.mappings',
+            'expense_category_mappings.write' => 'accounting.mappings',
+            'transfers.write' => 'accounting.transfers',
+        ],
+    ],
+
     'auth' => [
         'guard' => DefaultAccountingAuth::class,
     ],
@@ -45,9 +77,13 @@ return [
     'audit' => [
         'driver' => \Abdiaziizaweis\Accounting\Audit\NullAccountingAudit::class,
         // Options:
-        // NullAccountingAudit::class — no audit logging (default)
+        // NullAccountingAudit::class — no dedicated audit store (default)
         // SpatieAccountingAudit::class — log via Spatie activitylog
         // Or provide your own class implementing AccountingAuditInterface
+        //
+        // When using NullAccountingAudit, high-risk events (void/unmap/map/close)
+        // are still written to the Laravel log unless this is false.
+        'log_high_risk_when_null' => true,
     ],
 
     /*
@@ -78,6 +114,7 @@ return [
     |
     | Empty = any operation_key / amount_source is allowed (default).
     | When filled, PUT/replace only accepts listed keys and their sources.
+    | Set require_operation_catalog=true in production to reject an empty catalog.
     |
     | Example:
     | 'sale.recorded' => [
@@ -86,6 +123,12 @@ return [
     | ],
     */
     'operations' => [],
+
+    /*
+    | When true, an empty `operations` catalog is treated as enforced (nothing
+    | allowed until the host fills it). Recommended for production hosts.
+    */
+    'require_operation_catalog' => false,
 
     /*
     |--------------------------------------------------------------------------

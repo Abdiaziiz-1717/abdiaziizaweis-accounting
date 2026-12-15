@@ -2,10 +2,9 @@
 
 namespace Abdiaziizaweis\Accounting\Services;
 
-use Abdiaziizaweis\Accounting\Contracts\AccountingContextInterface;
-use Abdiaziizaweis\Accounting\Database\Migration\TenancySchemaHelper;
 use Abdiaziizaweis\Accounting\Models\AccountingAccount;
 use Abdiaziizaweis\Accounting\Models\AccountingOperationMapping;
+use Abdiaziizaweis\Accounting\Support\TenantAccountRules;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -160,9 +159,7 @@ class OperationMappingCompiler
     public function resolveAccountId(?int $accountId, ?string $accountKey): ?int
     {
         if ($accountId) {
-            $exists = AccountingAccount::withoutGlobalScopes()->whereKey($accountId)->whereNull('deleted_at')->exists();
-
-            return $exists ? $accountId : null;
+            return TenantAccountRules::accountBelongsToContext($accountId) ? $accountId : null;
         }
 
         if ($accountKey === null || $accountKey === '') {
@@ -173,16 +170,7 @@ class OperationMappingCompiler
             ->where('key_name', $accountKey)
             ->whereNull('deleted_at');
 
-        $context = app(AccountingContextInterface::class);
-        if (TenancySchemaHelper::usesOrganizationId()) {
-            $query->where('organization_id', $context->getOrganizationId());
-        }
-        if (TenancySchemaHelper::usesBranchId()) {
-            $branchId = $context->getBranchId();
-            if ($branchId) {
-                $query->where('branch_id', $branchId);
-            }
-        }
+        TenantAccountRules::scopeQuery($query);
 
         $id = $query->value('id');
 
@@ -191,15 +179,6 @@ class OperationMappingCompiler
 
     protected function scopeTenant($query): void
     {
-        $context = app(AccountingContextInterface::class);
-        if (TenancySchemaHelper::usesOrganizationId()) {
-            $query->where('organization_id', $context->getOrganizationId());
-        }
-        if (TenancySchemaHelper::usesBranchId()) {
-            $branchId = $context->getBranchId();
-            if ($branchId) {
-                $query->where('branch_id', $branchId);
-            }
-        }
+        TenantAccountRules::scopeQuery($query);
     }
 }

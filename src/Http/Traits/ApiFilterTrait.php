@@ -10,13 +10,11 @@ trait ApiFilterTrait
     /**
      * Apply common API filtering (search, sorting, pagination) to query builder
      *
-     * @param Builder $query
-     * @param Request $request
-     * @param array $searchableFields Fields that can be searched
-     * @param array $sortableFields Fields that can be sorted
-     * @param string $defaultSortField Default field to sort by if none specified
-     * @param string $defaultSortDirection Default sort direction
-     * @return Builder
+     * @param  Builder<\Illuminate\Database\Eloquent\Model>  $query
+     * @param  list<string>  $searchableFields
+     * @param  list<string>  $sortableFields
+     * @param  list<string>|null  $filterableFields  When null, uses $this->filterableFields or searchable+sortable.
+     * @return Builder<\Illuminate\Database\Eloquent\Model>
      */
     protected function applyApiFilters(
         Builder $query,
@@ -24,27 +22,46 @@ trait ApiFilterTrait
         array $searchableFields = [],
         array $sortableFields = ['id', 'created_at', 'updated_at'],
         string $defaultSortField = 'created_at',
-        string $defaultSortDirection = 'desc'
+        string $defaultSortDirection = 'desc',
+        ?array $filterableFields = null
     ): Builder {
-        $this->applyDynamicCriteria($query, $request);
+        $allowedFilters = $filterableFields
+            ?? (property_exists($this, 'filterableFields') ? $this->filterableFields : null)
+            ?? array_values(array_unique(array_merge($searchableFields, $sortableFields)));
+
+        $this->applyDynamicCriteria($query, $request, $allowedFilters);
         $this->applySearch($query, $request, $searchableFields);
         $this->applySorting($query, $request, $sortableFields, $defaultSortField, $defaultSortDirection);
 
         return $query;
     }
 
-    protected function applyDynamicCriteria(Builder $query, Request $request): Builder
+    /**
+     * @param  Builder<\Illuminate\Database\Eloquent\Model>  $query
+     * @param  list<string>  $allowedFields
+     * @return Builder<\Illuminate\Database\Eloquent\Model>
+     */
+    protected function applyDynamicCriteria(Builder $query, Request $request, array $allowedFields = []): Builder
     {
         if ($request->has('filter') && is_array($request->query('filter'))) {
             $criteria = $request->query('filter');
 
             foreach ($criteria as $field => $condition) {
+                $field = (string) $field;
+                if ($allowedFields !== [] && ! in_array($field, $allowedFields, true)) {
+                    continue;
+                }
+
+                if (! preg_match('/^[A-Za-z_][A-Za-z0-9_.]*$/', $field)) {
+                    continue;
+                }
+
                 if (is_array($condition)) {
                     foreach ($condition as $operator => $value) {
-                        $this->applyOperatorCondition($query, $field, $operator, $value);
+                        $this->applyOperatorCondition($query, $field, (string) $operator, $value);
                     }
                 } else {
-                    if (strpos($condition, ',') !== false) {
+                    if (is_string($condition) && strpos($condition, ',') !== false) {
                         $values = explode(',', $condition);
                         $query->whereIn($field, $values);
                     } else {
@@ -107,6 +124,7 @@ trait ApiFilterTrait
                 break;
             case 'contains':
                 $query->where($field, 'like', "%$value%");
+                break;
             default:
                 $query->where($field, $value);
                 break;

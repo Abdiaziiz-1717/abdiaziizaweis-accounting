@@ -3,6 +3,10 @@
 return [
     // Start with single_tenant for simple apps; opt into multi_* when needed.
     'tenancy_mode' => '{{TENANCY_MODE}}',
+
+    // Org-less super-admins may access any branch only when true.
+    'allow_global_super_admin' => false,
+
     'currency' => '{{CURRENCY}}',
     'fy_start' => {{FY_START}},
     'route_prefix' => '{{ROUTE_PREFIX}}',
@@ -16,11 +20,38 @@ return [
     | Any custom middleware your app registers
     */
     'middleware' => [{{MIDDLEWARE}}],
+
+    /*
+    | Opt-in Gate checks on destructive routes (map/unmap/close/bootstrap/…).
+    | Set enabled=true and define Gates (or Spatie permissions) matching the map.
+    */
+    'permissions' => [
+        'enabled' => false,
+        'map' => [
+            'bootstrap' => 'accounting.bootstrap',
+            'settings.write' => 'accounting.settings',
+            'settings.close' => 'accounting.close_books',
+            'accounts.write' => 'accounting.accounts',
+            'journals.write' => 'accounting.journals',
+            'transactions.map' => 'accounting.map',
+            'transactions.unmap' => 'accounting.unmap',
+            'operations.write' => 'accounting.operations',
+            'payment_method_mappings.write' => 'accounting.mappings',
+            'expense_category_mappings.write' => 'accounting.mappings',
+            'transfers.write' => 'accounting.transfers',
+        ],
+    ],
+
     'auth' => [
         'guard' => \Abdiaziizaweis\Accounting\Auth\DefaultAccountingAuth::class,
     ],
 
     'audit' => [
         'driver' => \Abdiaziizaweis\Accounting\Audit\NullAccountingAudit::class,
+        'log_high_risk_when_null' => true,
     ],
+
+    'operations' => [],
+    'require_operation_catalog' => false,
+    'payment_method_operations' => [],
 ];

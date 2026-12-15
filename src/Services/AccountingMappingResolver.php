@@ -2,10 +2,10 @@
 
 namespace Abdiaziizaweis\Accounting\Services;
 
-use Abdiaziizaweis\Accounting\Database\Migration\TenancySchemaHelper;
 use Abdiaziizaweis\Accounting\Models\AccountingExpenseCategoryMapping;
 use Abdiaziizaweis\Accounting\Models\AccountingPaymentMethodMapping;
 use Abdiaziizaweis\Accounting\Support\PaymentMethodOperationCatalog;
+use Abdiaziizaweis\Accounting\Support\TenantAccountRules;
 use Illuminate\Support\Facades\Cache;
 
 /**
@@ -17,8 +17,9 @@ class AccountingMappingResolver
 
     public function forget(?int $branchId = null): void
     {
-        $key = $this->versionKey($branchId);
-        Cache::forever($key, $this->version($branchId) + 1);
+        unset($branchId);
+        $key = $this->versionKey();
+        Cache::forever($key, $this->version() + 1);
     }
 
     /**
@@ -102,27 +103,21 @@ class AccountingMappingResolver
         return null;
     }
 
-    protected function versionKey(?int $branchId): string
+    protected function versionKey(): string
     {
-        if (TenancySchemaHelper::usesBranchId() && $branchId) {
-            return "acct.mapping.v.{$branchId}";
-        }
-
-        return 'acct.mapping.v.global';
+        return 'acct.mapping.v.'.TenantAccountRules::contextCacheSegment();
     }
 
-    protected function version(?int $branchId = null): int
+    protected function version(): int
     {
-        return (int) Cache::get($this->versionKey($branchId), 1);
+        return (int) Cache::get($this->versionKey(), 1);
     }
 
     protected function entryKey(string $kind, string $a, string $b): string
     {
-        $branchId = TenancySchemaHelper::usesBranchId()
-            ? (int) (app(\Abdiaziizaweis\Accounting\Contracts\AccountingContextInterface::class)->getBranchId() ?? 0)
-            : 0;
-        $ver = $this->version($branchId > 0 ? $branchId : null);
+        $segment = TenantAccountRules::contextCacheSegment();
+        $ver = $this->version();
 
-        return "acct.map.{$ver}.{$branchId}.{$kind}.{$a}.{$b}";
+        return "acct.map.{$ver}.{$segment}.{$kind}.{$a}.{$b}";
     }
 }

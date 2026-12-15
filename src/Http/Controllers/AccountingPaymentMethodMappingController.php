@@ -8,10 +8,10 @@ use Abdiaziizaweis\Accounting\Http\Traits\ApiResponseTrait;
 use Abdiaziizaweis\Accounting\Models\AccountingPaymentMethodMapping;
 use Abdiaziizaweis\Accounting\Services\AccountingMappingResolver;
 use Abdiaziizaweis\Accounting\Support\PaymentMethodOperationCatalog;
+use Abdiaziizaweis\Accounting\Support\TenantAccountRules;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -50,18 +50,8 @@ class AccountingPaymentMethodMappingController extends Controller
         $orgId = $context->getOrganizationId();
         $branchId = $context->getBranchId();
 
-        $accountRule = Rule::exists('accounting_accounts', 'id')->where(function ($q) use ($orgId) {
-            $q->whereNull('deleted_at');
-            if (TenancySchemaHelper::usesOrganizationId()) {
-                $q->where('organization_id', $orgId);
-            }
-        });
-
-        $pmTable = TenancySchemaHelper::paymentMethodsTable();
-        $pmRule = Rule::exists($pmTable, 'id');
-        if (Schema::hasColumn($pmTable, 'deleted_at')) {
-            $pmRule = Rule::exists($pmTable, 'id')->whereNull('deleted_at');
-        }
+        $accountRule = TenantAccountRules::exists();
+        $pmRule = TenantAccountRules::hostExists(TenancySchemaHelper::paymentMethodsTable());
 
         $allowedOps = PaymentMethodOperationCatalog::keys();
         if ($allowedOps === []) {

@@ -21,6 +21,13 @@ class BaseController extends Controller
 
     protected $sortableFields = [];
 
+    /**
+     * Fields allowed in ?filter[field]=… (defaults to searchable + sortable when empty).
+     *
+     * @var list<string>
+     */
+    protected $filterableFields = [];
+
     protected $defaultSortField = 'created_at';
 
     protected $defaultSortDirection = 'desc';

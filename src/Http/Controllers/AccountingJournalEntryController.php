@@ -3,14 +3,11 @@
 namespace Abdiaziizaweis\Accounting\Http\Controllers;
 
 use Abdiaziizaweis\Accounting\Contracts\AccountingAuthInterface;
-
-use Abdiaziizaweis\Accounting\Contracts\AccountingContextInterface;
-
 use Abdiaziizaweis\Accounting\Http\Controllers\BaseController;
 use Abdiaziizaweis\Accounting\Models\AccountingJournalEntry;
 use Abdiaziizaweis\Accounting\Services\AccountingJournalService;
+use Abdiaziizaweis\Accounting\Support\TenantAccountRules;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
 
 class AccountingJournalEntryController extends BaseController
 {
@@ -20,6 +17,10 @@ class AccountingJournalEntryController extends BaseController
 
     protected $sortableFields = [
         'id', 'number', 'journal_date', 'amount', 'source', 'created_at', 'updated_at',
+    ];
+
+    protected $filterableFields = [
+        'id', 'number', 'journal_date', 'amount', 'source', 'status', 'reference', 'created_at', 'updated_at',
     ];
 
     protected $defaultSortField = 'journal_date';
@@ -70,22 +71,13 @@ class AccountingJournalEntryController extends BaseController
 
     public function store(Request $request)
     {
-        $orgId = app(AccountingContextInterface::class)->getOrganizationId();
+        $accountRule = TenantAccountRules::exists();
         $validated = $request->validate([
             'journal_date' => 'required|date',
             'description' => 'nullable|string',
             'reference' => 'nullable|string|max:120',
             'lines' => 'required|array|min:2',
-            'lines.*.account_id' => [
-                'required',
-                'integer',
-                Rule::exists('accounting_accounts', 'id')->where(function ($q) use ($orgId) {
-                    $q->whereNull('deleted_at');
-                    if ($orgId) {
-                        $q->where('organization_id', $orgId);
-                    }
-                }),
-            ],
+            'lines.*.account_id' => ['required', 'integer', $accountRule],
             'lines.*.debit' => 'nullable|numeric|min:0',
             'lines.*.credit' => 'nullable|numeric|min:0',
             'lines.*.memo' => 'nullable|string|max:255',
@@ -110,22 +102,13 @@ class AccountingJournalEntryController extends BaseController
             return $this->notFoundResponse();
         }
 
-        $orgId = app(AccountingContextInterface::class)->getOrganizationId();
+        $accountRule = TenantAccountRules::exists();
         $validated = $request->validate([
             'journal_date' => 'sometimes|required|date',
             'description' => 'nullable|string',
             'reference' => 'nullable|string|max:120',
             'lines' => 'sometimes|required|array|min:2',
-            'lines.*.account_id' => [
-                'required',
-                'integer',
-                Rule::exists('accounting_accounts', 'id')->where(function ($q) use ($orgId) {
-                    $q->whereNull('deleted_at');
-                    if ($orgId) {
-                        $q->where('organization_id', $orgId);
-                    }
-                }),
-            ],
+            'lines.*.account_id' => ['required', 'integer', $accountRule],
             'lines.*.debit' => 'nullable|numeric|min:0',
             'lines.*.credit' => 'nullable|numeric|min:0',
             'lines.*.memo' => 'nullable|string|max:255',

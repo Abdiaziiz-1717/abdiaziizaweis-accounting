@@ -2,15 +2,13 @@
 
 namespace Abdiaziizaweis\Accounting\Http\Controllers;
 
-use Abdiaziizaweis\Accounting\Contracts\AccountingContextInterface;
-
 use Abdiaziizaweis\Accounting\Http\Controllers\BaseController;
 use Abdiaziizaweis\Accounting\Enums\AccountingTransactionStatus;
 use Abdiaziizaweis\Accounting\Models\AccountingTransaction;
 use Abdiaziizaweis\Accounting\Services\AccountingTransactionService;
+use Abdiaziizaweis\Accounting\Support\TenantAccountRules;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
-use Illuminate\Validation\Rule;
 
 class AccountingTransactionController extends BaseController
 {
@@ -20,6 +18,10 @@ class AccountingTransactionController extends BaseController
 
     protected $sortableFields = [
         'id', 'type', 'status', 'amount', 'transaction_date', 'created_at', 'updated_at',
+    ];
+
+    protected $filterableFields = [
+        'id', 'type', 'status', 'amount', 'transaction_date', 'reference', 'created_at', 'updated_at',
     ];
 
     protected $defaultSortField = 'transaction_date';
@@ -161,6 +163,7 @@ class AccountingTransactionController extends BaseController
 
     public function bulkMap(Request $request)
     {
+        $accountRule = TenantAccountRules::exists();
         $validated = $request->validate([
             'ids' => 'required|array|min:1',
             'ids.*' => 'required|integer',
@@ -169,8 +172,8 @@ class AccountingTransactionController extends BaseController
             'payment_method_id' => 'nullable|integer',
             'expense_category_id' => 'nullable|integer',
             'payment_side' => ['nullable', 'string', 'max:64', 'regex:/^[a-z][a-z0-9_-]*$/'],
-            'debit_account_id' => 'nullable|integer',
-            'credit_account_id' => 'nullable|integer',
+            'debit_account_id' => ['nullable', 'integer', $accountRule],
+            'credit_account_id' => ['nullable', 'integer', $accountRule],
         ]);
 
         $result = $this->transactions->bulkMap(
@@ -188,28 +191,10 @@ class AccountingTransactionController extends BaseController
             return $this->notFoundResponse();
         }
 
-        $orgId = app(AccountingContextInterface::class)->getOrganizationId();
+        $accountRule = TenantAccountRules::exists();
         $validated = $request->validate([
-            'debit_account_id' => [
-                'required',
-                'integer',
-                Rule::exists('accounting_accounts', 'id')->where(function ($q) use ($orgId) {
-                    $q->whereNull('deleted_at');
-                    if ($orgId) {
-                        $q->where('organization_id', $orgId);
-                    }
-                }),
-            ],
-            'credit_account_id' => [
-                'required',
-                'integer',
-                Rule::exists('accounting_accounts', 'id')->where(function ($q) use ($orgId) {
-                    $q->whereNull('deleted_at');
-                    if ($orgId) {
-                        $q->where('organization_id', $orgId);
-                    }
-                }),
-            ],
+            'debit_account_id' => ['required', 'integer', $accountRule],
+            'credit_account_id' => ['required', 'integer', $accountRule],
         ]);
 
         try {

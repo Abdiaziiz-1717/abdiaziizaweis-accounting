@@ -1,5 +1,20 @@
 # Changelog
 
+## [2.5.0] - 2026-12-15
+
+Security hardening (tenant isolation, authz hooks, safer defaults):
+
+- Account IDs used in map / bulk-map / journals / transfers / operation & PM/expense maps are validated inside the current org/branch context.
+- Mapping cache keys include organization + branch (no cross-tenant cache bleed).
+- `/health` is scoped to the current accounting context (no global `withoutGlobalScopes` leak).
+- `AccountingContextScope` aligns with tenancy mode columns (`multi_branch` → branch only; `multi_tenant` → org only).
+- Org-less super-admins are denied branch access unless `allow_global_super_admin` is true.
+- Optional `permissions.enabled` + `accounting.permission` middleware on destructive routes (default off).
+- `?filter[...]` only accepts allowlisted fields per controller.
+- Host payment-method / expense-category `exists` rules scope by org/branch when those columns exist.
+- `require_operation_catalog` forces an empty catalog to reject unknown keys.
+- Null audit driver logs high-risk events (void/unmap/map/close) to the Laravel log by default.
+
 ## [2.4.0] - 2026-12-14
 
 - Payment method maps are now **per operation key** (`payment_method_id` + `operation_key` → debit/credit).

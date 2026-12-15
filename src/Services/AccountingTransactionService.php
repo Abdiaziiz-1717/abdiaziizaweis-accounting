@@ -12,6 +12,7 @@ use Abdiaziizaweis\Accounting\Enums\AccountingTransactionStatus;
 use Abdiaziizaweis\Accounting\Contracts\AccountingDocumentInterface;
 use Abdiaziizaweis\Accounting\Models\AccountingJournalEntry;
 use Abdiaziizaweis\Accounting\Models\AccountingTransaction;
+use Abdiaziizaweis\Accounting\Support\TenantAccountRules;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -342,6 +343,8 @@ class AccountingTransactionService
                     'transaction' => ['Cannot map a voided transaction.'],
                 ]);
             }
+
+            TenantAccountRules::assertAccountsInContext($debitAccountId, $creditAccountId);
 
             $existing = $this->activeJournalFor($tx);
 

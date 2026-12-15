@@ -2,14 +2,14 @@
 
 namespace Abdiaziizaweis\Accounting\Http\Controllers;
 
-use Abdiaziizaweis\Accounting\Database\Migration\TenancySchemaHelper;
 use Abdiaziizaweis\Accounting\Enums\AccountingTransactionStatus;
+use Abdiaziizaweis\Accounting\Http\Traits\ApiResponseTrait;
 use Abdiaziizaweis\Accounting\Models\AccountingAccount;
 use Abdiaziizaweis\Accounting\Models\AccountingBranchSetting;
 use Abdiaziizaweis\Accounting\Models\AccountingJournalEntry;
 use Abdiaziizaweis\Accounting\Models\AccountingOperationMapping;
 use Abdiaziizaweis\Accounting\Models\AccountingTransaction;
-use Abdiaziizaweis\Accounting\Http\Traits\ApiResponseTrait;
+use Abdiaziizaweis\Accounting\Support\TenantQuery;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Carbon;
 
@@ -19,8 +19,9 @@ class AccountingHealthController extends Controller
 
     public function index()
     {
-        $unmappedQuery = AccountingTransaction::withoutGlobalScopes()
-            ->where('status', AccountingTransactionStatus::NotMapped);
+        $unmappedQuery = TenantQuery::apply(
+            AccountingTransaction::withoutGlobalScopes()->where('status', AccountingTransactionStatus::NotMapped)
+        );
 
         $unmappedCount = (int) $unmappedQuery->count();
 
@@ -33,31 +34,28 @@ class AccountingHealthController extends Controller
             $oldestUnmappedDays = (int) Carbon::parse($oldestUnmapped)->diffInDays(now());
         }
 
-        $lastJournalDate = AccountingJournalEntry::withoutGlobalScopes()
-            ->where(function ($q) {
-                $q->whereNull('status')->orWhere('status', 'active');
-            })
-            ->max('journal_date');
+        $lastJournalDate = TenantQuery::apply(
+            AccountingJournalEntry::withoutGlobalScopes()
+                ->where(function ($q) {
+                    $q->whereNull('status')->orWhere('status', 'active');
+                })
+        )->max('journal_date');
 
-        $settings = AccountingBranchSetting::withoutGlobalScopes()
-            ->when(
-                TenancySchemaHelper::isSingleTenant(),
-                fn ($q) => $q->orderBy('id'),
-                fn ($q) => $q
-            )
+        $settings = TenantQuery::apply(AccountingBranchSetting::withoutGlobalScopes())
+            ->orderBy('id')
             ->first();
 
-        $enabledOperationMappings = (int) AccountingOperationMapping::withoutGlobalScopes()
-            ->where('is_enabled', true)
-            ->count();
+        $enabledOperationMappings = (int) TenantQuery::apply(
+            AccountingOperationMapping::withoutGlobalScopes()->where('is_enabled', true)
+        )->count();
 
-        $disabledMappings = (int) AccountingOperationMapping::withoutGlobalScopes()
-            ->where('is_enabled', false)
-            ->count();
+        $disabledMappings = (int) TenantQuery::apply(
+            AccountingOperationMapping::withoutGlobalScopes()->where('is_enabled', false)
+        )->count();
 
-        $totalAccounts = (int) AccountingAccount::withoutGlobalScopes()
-            ->whereNull('deleted_at')
-            ->count();
+        $totalAccounts = (int) TenantQuery::apply(
+            AccountingAccount::withoutGlobalScopes()->whereNull('deleted_at')
+        )->count();
 
         $awaitingHostMappings = $enabledOperationMappings === 0;
         $status = $awaitingHostMappings

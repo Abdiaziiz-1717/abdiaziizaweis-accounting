@@ -3,14 +3,11 @@
 namespace Abdiaziizaweis\Accounting\Http\Controllers;
 
 use Abdiaziizaweis\Accounting\Contracts\AccountingAuthInterface;
-
-use Abdiaziizaweis\Accounting\Contracts\AccountingContextInterface;
-
 use Abdiaziizaweis\Accounting\Http\Controllers\BaseController;
 use Abdiaziizaweis\Accounting\Models\AccountingTransfer;
 use Abdiaziizaweis\Accounting\Services\AccountingTransferService;
+use Abdiaziizaweis\Accounting\Support\TenantAccountRules;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
 
 class AccountingTransferController extends BaseController
 {
@@ -20,6 +17,10 @@ class AccountingTransferController extends BaseController
 
     protected $sortableFields = [
         'id', 'amount', 'transfer_date', 'created_at', 'updated_at',
+    ];
+
+    protected $filterableFields = [
+        'id', 'amount', 'transfer_date', 'from_account_id', 'to_account_id', 'created_at', 'updated_at',
     ];
 
     protected $defaultSortField = 'transfer_date';
@@ -37,13 +38,7 @@ class AccountingTransferController extends BaseController
 
     public function store(Request $request)
     {
-        $orgId = app(AccountingContextInterface::class)->getOrganizationId();
-        $accountRule = Rule::exists('accounting_accounts', 'id')->where(function ($q) use ($orgId) {
-            $q->whereNull('deleted_at');
-            if ($orgId) {
-                $q->where('organization_id', $orgId);
-            }
-        });
+        $accountRule = TenantAccountRules::exists();
 
         $validated = $request->validate([
             'from_account_id' => ['required', 'integer', $accountRule],

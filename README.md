@@ -2,10 +2,10 @@
 
 Double-entry accounting for Laravel. The package stores the chart of accounts, transactions, journals, transfers, and reports, and exposes them as a JSON API inside your app. It does not ship pages and it does not know your industry.
 
-**Current line: 2.4.** Tags `1.0.0`–`1.0.3` are an older design. Do not install those. `2.0.0` still contained leftovers removed in `2.1.0`.
+**Current line: 2.5.** Tags `1.0.0`–`1.0.3` are an older design. Do not install those. `2.0.0` still contained leftovers removed in `2.1.0`.
 
 ```bash
-composer require abdiaziizaweis/accounting:^2.4
+composer require abdiaziizaweis/accounting:^2.5
 php artisan accounting:install
 ```
 
@@ -32,7 +32,9 @@ Your UI, on top of the API:
 - Reports: trial balance, profit and loss, balance sheet, cash flow, account statement, journal activity by month
 - Settings: fiscal year, method, close books
 
-Login is required (`accounting.middleware`, default `auth`). Permission Gates are **not** required. Add them later in your own middleware if you want.
+Login is required (`accounting.middleware`, default `auth`). Permission Gates are optional: set `permissions.enabled` to `true` and define Gates (or Spatie abilities) matching `permissions.map` to protect map/unmap/close/bootstrap and other write routes via `accounting.permission`.
+
+**Production checklist:** fill `operations` (and set `require_operation_catalog` true), enable `permissions`, keep `allow_global_super_admin` false unless you intentionally need org-less super-admins.
 
 ## Posting
 

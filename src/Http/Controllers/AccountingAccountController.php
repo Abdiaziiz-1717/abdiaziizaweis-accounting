@@ -2,11 +2,10 @@
 
 namespace Abdiaziizaweis\Accounting\Http\Controllers;
 
-use Abdiaziizaweis\Accounting\Contracts\AccountingContextInterface;
-
 use Abdiaziizaweis\Accounting\Enums\AccountingAccountType;
 use Abdiaziizaweis\Accounting\Http\Controllers\BaseController;
 use Abdiaziizaweis\Accounting\Models\AccountingAccount;
+use Abdiaziizaweis\Accounting\Support\TenantAccountRules;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -19,6 +18,10 @@ class AccountingAccountController extends BaseController
 
     protected $sortableFields = [
         'id', 'name', 'number', 'account_type', 'is_active', 'created_at', 'updated_at',
+    ];
+
+    protected $filterableFields = [
+        'id', 'name', 'number', 'key_name', 'account_type', 'is_active', 'parent_id', 'created_at', 'updated_at',
     ];
 
     protected $defaultSortField = 'number';
@@ -111,18 +114,12 @@ class AccountingAccountController extends BaseController
     protected function rules(bool $isUpdate = false): array
     {
         $required = $isUpdate ? 'sometimes|required' : 'required';
-        $orgId = app(AccountingContextInterface::class)->getOrganizationId();
 
         return [
             'parent_id' => [
                 'nullable',
                 'integer',
-                Rule::exists('accounting_accounts', 'id')->where(function ($q) use ($orgId) {
-                    $q->whereNull('deleted_at');
-                    if ($orgId) {
-                        $q->where('organization_id', $orgId);
-                    }
-                }),
+                TenantAccountRules::exists(),
             ],
             'name' => [$required, 'string', 'max:255'],
             // Number is optional on input; auto-assigned in store() when omitted

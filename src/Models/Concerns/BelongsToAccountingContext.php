@@ -2,15 +2,15 @@
 
 namespace Abdiaziizaweis\Accounting\Models\Concerns;
 
-use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Abdiaziizaweis\Accounting\Contracts\AccountingContextInterface;
 use Abdiaziizaweis\Accounting\Database\Migration\TenancySchemaHelper;
 use Abdiaziizaweis\Accounting\Models\Scopes\AccountingContextScope;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use RuntimeException;
 
 /**
- * Stamp + globally filter by organization_id and branch_id (MAAMUUS BelongsToOrganization + BelongsToBranch).
+ * Stamp + globally filter by organization_id and/or branch_id for the active tenancy mode.
  */
 trait BelongsToAccountingContext
 {
@@ -24,35 +24,39 @@ trait BelongsToAccountingContext
             }
 
             $context = app(AccountingContextInterface::class);
-            $branchId = $context->getBranchId();
 
-            if ($branchId !== null && empty($model->getAttribute('branch_id'))) {
-                $model->setAttribute('branch_id', $branchId);
-            }
-
-            if (
-                empty($model->getAttribute('organization_id'))
-                && ! empty($model->getAttribute('branch_id'))
-            ) {
-                $branchClass = config('accounting.models.branch');
-                if (is_string($branchClass) && class_exists($branchClass)) {
-                    $orgId = $branchClass::query()
-                        ->withoutGlobalScopes()
-                        ->whereKey($model->getAttribute('branch_id'))
-                        ->value('organization_id');
-                    if ($orgId) {
-                        $model->setAttribute('organization_id', (int) $orgId);
-                    }
+            if (TenancySchemaHelper::usesBranchId()) {
+                $branchId = $context->getBranchId();
+                if ($branchId !== null && empty($model->getAttribute('branch_id'))) {
+                    $model->setAttribute('branch_id', $branchId);
                 }
             }
 
-            if (empty($model->getAttribute('organization_id'))) {
-                $model->setAttribute('organization_id', $context->getOrganizationId());
+            if (TenancySchemaHelper::usesOrganizationId()) {
+                if (
+                    empty($model->getAttribute('organization_id'))
+                    && ! empty($model->getAttribute('branch_id'))
+                ) {
+                    $branchClass = config('accounting.models.branch');
+                    if (is_string($branchClass) && class_exists($branchClass)) {
+                        $orgId = $branchClass::query()
+                            ->withoutGlobalScopes()
+                            ->whereKey($model->getAttribute('branch_id'))
+                            ->value('organization_id');
+                        if ($orgId) {
+                            $model->setAttribute('organization_id', (int) $orgId);
+                        }
+                    }
+                }
+
+                if (empty($model->getAttribute('organization_id'))) {
+                    $model->setAttribute('organization_id', $context->getOrganizationId());
+                }
             }
         });
 
         static::saving(function (Model $model) {
-            if (TenancySchemaHelper::isSingleTenant()) {
+            if (! TenancySchemaHelper::usesOrganizationId() || ! TenancySchemaHelper::usesBranchId()) {
                 return;
             }
 

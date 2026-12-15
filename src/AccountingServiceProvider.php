@@ -105,7 +105,7 @@ class AccountingServiceProvider extends ServiceProvider
         }
 
         $this->registerMiddlewareAliases();
-        $this->registerPermissionMiddlewareAlias();
+        $this->registerPermissionMiddlewareAliases();
         $this->loadRoutes();
     }
 
@@ -130,15 +130,19 @@ class AccountingServiceProvider extends ServiceProvider
         $router->aliasMiddleware('accounting.context', ResolveAccountingContext::class);
     }
 
-    protected function registerPermissionMiddlewareAlias(): void
+    protected function registerPermissionMiddlewareAliases(): void
     {
         $router = $this->app['router'];
 
-        if ($this->hostDefinesPermissionMiddleware($router)) {
-            return;
+        // Always available for package routes (avoids clashing with Spatie `permission`).
+        if (! $this->middlewareAliasExists($router, 'accounting.permission')) {
+            $router->aliasMiddleware('accounting.permission', AccountingPermissionMiddleware::class);
         }
 
-        $router->aliasMiddleware('permission', AccountingPermissionMiddleware::class);
+        // Legacy alias only when the host has not already registered `permission`.
+        if (! $this->hostDefinesPermissionMiddleware($router)) {
+            $router->aliasMiddleware('permission', AccountingPermissionMiddleware::class);
+        }
     }
 
     /**

@@ -23,6 +23,10 @@ final class OperationCatalog
 
     public static function isEnforced(): bool
     {
+        if ((bool) config('accounting.require_operation_catalog', false)) {
+            return true;
+        }
+
         return self::definitions() !== [];
     }
 

@@ -105,13 +105,15 @@ class MultiBranchContextResolver implements AccountingContextInterface
         }
 
         if ($this->isSuperAdmin()) {
+            $userOrgId = $this->user->organization_id ?? null;
+            if (! $userOrgId && ! config('accounting.allow_global_super_admin', false)) {
+                return collect();
+            }
+
             return $branchClass::withoutGlobalScopes()
                 ->whereNull('deleted_at')
                 ->where('status', 'active')
-                ->when(
-                    $this->user->organization_id ?? null,
-                    fn ($q) => $q->where('organization_id', $this->user->organization_id)
-                )
+                ->when($userOrgId, fn ($q) => $q->where('organization_id', $userOrgId))
                 ->pluck('id')
                 ->map(fn ($id) => (int) $id)
                 ->values();
@@ -152,11 +154,13 @@ class MultiBranchContextResolver implements AccountingContextInterface
         }
 
         if ($this->isSuperAdmin()) {
-            if ($this->user?->organization_id) {
-                return (int) $branch->organization_id === (int) $this->user->organization_id;
+            $userOrgId = $this->user?->organization_id ?? null;
+            if ($userOrgId) {
+                return (int) $branch->organization_id === (int) $userOrgId;
             }
 
-            return true;
+            // Org-less super-admins only when the host explicitly opts in.
+            return (bool) config('accounting.allow_global_super_admin', false);
         }
 
         return $this->accessibleBranchIds()->contains($branchId);
