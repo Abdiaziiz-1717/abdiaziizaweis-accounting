@@ -67,6 +67,7 @@ return [
             'payment_method_mappings.write' => 'accounting.mappings',
             'expense_category_mappings.write' => 'accounting.mappings',
             'transfers.write' => 'accounting.transfers',
+            'fixed_assets.write' => 'accounting.fixed_assets',
         ],
     ],
 

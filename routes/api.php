@@ -3,6 +3,7 @@
 use Abdiaziizaweis\Accounting\Http\Controllers\AccountingAccountController;
 use Abdiaziizaweis\Accounting\Http\Controllers\AccountingBootstrapController;
 use Abdiaziizaweis\Accounting\Http\Controllers\AccountingExpenseCategoryMappingController;
+use Abdiaziizaweis\Accounting\Http\Controllers\AccountingFixedAssetController;
 use Abdiaziizaweis\Accounting\Http\Controllers\AccountingHealthController;
 use Abdiaziizaweis\Accounting\Http\Controllers\AccountingJournalEntryController;
 use Abdiaziizaweis\Accounting\Http\Controllers\AccountingPaymentMethodMappingController;
@@ -102,6 +103,17 @@ Route::post('/transfers', [AccountingTransferController::class, 'store'])
 Route::get('/transfers/{id}', [AccountingTransferController::class, 'show']);
 Route::delete('/transfers/{id}', [AccountingTransferController::class, 'destroy'])
     ->middleware($permission('transfers.write'));
+
+Route::get('/fixed-assets', [AccountingFixedAssetController::class, 'index']);
+Route::post('/fixed-assets', [AccountingFixedAssetController::class, 'store'])
+    ->middleware($permission('fixed_assets.write'));
+Route::post('/fixed-assets/run', [AccountingFixedAssetController::class, 'run'])
+    ->middleware($permission('fixed_assets.write'));
+Route::get('/fixed-assets/{id}', [AccountingFixedAssetController::class, 'show']);
+Route::post('/fixed-assets/{id}/depreciate-units', [AccountingFixedAssetController::class, 'depreciateUnits'])
+    ->middleware($permission('fixed_assets.write'));
+Route::post('/fixed-assets/{id}/dispose', [AccountingFixedAssetController::class, 'dispose'])
+    ->middleware($permission('fixed_assets.write'));
 
 Route::prefix('reports')->group(function () {
     Route::get('/custom', [CustomReportController::class, 'index']);

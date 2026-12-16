@@ -6,6 +6,7 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 use Abdiaziizaweis\Accounting\Auth\DefaultAccountingAuth;
 use Abdiaziizaweis\Accounting\Console\BootstrapCommand;
+use Abdiaziizaweis\Accounting\Console\DepreciateCommand;
 use Abdiaziizaweis\Accounting\Console\InstallCommand;
 use Abdiaziizaweis\Accounting\Context\MultiBranchContextResolver;
 use Abdiaziizaweis\Accounting\Context\MultiTenantContextResolver;
@@ -27,6 +28,8 @@ use Abdiaziizaweis\Accounting\Services\AccountingPeriodGuard;
 use Abdiaziizaweis\Accounting\Services\AccountingReportService;
 use Abdiaziizaweis\Accounting\Services\AccountingTransactionService;
 use Abdiaziizaweis\Accounting\Services\AccountingTransferService;
+use Abdiaziizaweis\Accounting\Services\DepreciationCalculator;
+use Abdiaziizaweis\Accounting\Services\FixedAssetService;
 
 /**
  * Laravel package entry point for abdiaziizaweis/accounting.
@@ -83,6 +86,8 @@ class AccountingServiceProvider extends ServiceProvider
         $this->app->singleton(OperationMappingCompiler::class);
         $this->app->singleton(OperationMappingService::class);
         $this->app->singleton(AccountingMappingResolver::class);
+        $this->app->singleton(DepreciationCalculator::class);
+        $this->app->singleton(FixedAssetService::class);
     }
 
     public function boot(): void
@@ -101,6 +106,7 @@ class AccountingServiceProvider extends ServiceProvider
             $this->commands([
                 InstallCommand::class,
                 BootstrapCommand::class,
+                DepreciateCommand::class,
             ]);
         }
 

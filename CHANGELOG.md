@@ -1,5 +1,16 @@
 # Changelog
 
+## [2.6.0] - 2026-12-16
+
+Fixed assets & depreciation:
+
+- Asset register (`accounting_fixed_assets`) with straight-line, declining-balance, and units-of-production methods.
+- Schedule lines + period run (`POST /fixed-assets/run`, `php artisan accounting:depreciate --period=YYYY-MM`).
+- Optional capitalize on create; dispose with cash proceeds and gain/loss journals.
+- CoA keys: `accumulated_depreciation`, `depreciation_expense`, `gain_on_asset_disposal`, `loss_on_asset_disposal`.
+- Journal sources: `depreciation`, `asset_disposal`.
+- Permission map key: `fixed_assets.write`.
+
 ## [2.5.0] - 2026-12-15
 
 Security hardening (tenant isolation, authz hooks, safer defaults):

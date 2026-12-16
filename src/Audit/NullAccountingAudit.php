@@ -21,6 +21,9 @@ class NullAccountingAudit implements AccountingAuditInterface
         'settings.reopened',
         'period.closed',
         'period.reopened',
+        'fixed_asset.created',
+        'fixed_asset.depreciated',
+        'fixed_asset.disposed',
     ];
 
     public function log(

@@ -2,10 +2,10 @@
 
 Double-entry accounting for Laravel. The package stores the chart of accounts, transactions, journals, transfers, and reports, and exposes them as a JSON API inside your app. It does not ship pages and it does not know your industry.
 
-**Current line: 2.5.** Tags `1.0.0`–`1.0.3` are an older design. Do not install those. `2.0.0` still contained leftovers removed in `2.1.0`.
+**Current line: 2.6.** Tags `1.0.0`–`1.0.3` are an older design. Do not install those. `2.0.0` still contained leftovers removed in `2.1.0`.
 
 ```bash
-composer require abdiaziizaweis/accounting:^2.5
+composer require abdiaziizaweis/accounting:^2.6
 php artisan accounting:install
 ```
 
@@ -16,7 +16,7 @@ Set `tenancy_mode` in `config/accounting.php` before the first migrate. `single_
 - Creates accounting tables and seeds a chart of accounts (`accounts_receivable`, `sales_revenue`, `cost_of_sales`, `tax_payable`, and the rest).
 - Does **not** seed mappings. Nothing posts until you save operation lines.
 - When a host document is saved, stores an accounting transaction. If that operation has a balanced mapping, it posts the journal from those lines and the document payload. Otherwise the transaction stays `not_mapped`.
-- Manual journals, transfers, six reports, health, and close-books.
+- Manual journals, transfers, fixed assets / depreciation, six reports, health, and close-books.
 
 The API runs in the host process under `api/v1/accounting` (change `route_prefix`). It is not a separate online service. A copy lives in `vendor/` after install. Later edits or removal of Packagist/GitHub do not change hosts who already installed that version. They change only on the next `composer update`.
 
@@ -96,6 +96,16 @@ Unknown keys or amount sources throw a validation error. Keep this list aligned 
 
 When a document payload includes `payment_method_id` (and the tx operation key is listed), or `expense_category_id`, auto-map uses those tables **before** the operation-key line map.
 
+## Fixed assets & depreciation
+
+Register assets, build a schedule, post monthly depreciation, dispose with gain/loss.
+
+1. Bootstrap so CoA includes `accumulated_depreciation`, `depreciation_expense`, `gain_on_asset_disposal`, `loss_on_asset_disposal` (or pass account ids).
+2. `POST /fixed-assets` — `method`: `straight_line` | `declining_balance` | `units_of_production`. Optional `capitalize` + `payment_account_id` posts the purchase journal.
+3. `POST /fixed-assets/run` with `{ "period": "2026-03" }` — posts all pending schedule lines for that month (or `php artisan accounting:depreciate --period=2026-03`).
+4. Units method: `POST /fixed-assets/{id}/depreciate-units` with `{ "period": "2026-03", "units": 8000 }`.
+5. `POST /fixed-assets/{id}/dispose` with `{ "disposal_date", "proceeds", "cash_account_id" }`.
+
 ## Commands
 
 **`php artisan accounting:install`**  
@@ -103,6 +113,9 @@ Writes config, migrates, seeds the chart of accounts.
 
 **`php artisan accounting:bootstrap`**  
 Seeds the chart of accounts again. Idempotent. Does not create mappings. No login required. Optional `--user-id=` stamps an owner. `--organization-id` and `--branch-id` apply only outside `single_tenant`.
+
+**`php artisan accounting:depreciate --period=YYYY-MM`**  
+Posts pending depreciation schedule lines for the period (default: current month).
 
 **`php artisan migrate`**  
 Laravel’s migrate. Install runs it. Upgrading to 2.1 drops old unused mapping tables if they exist.

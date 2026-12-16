@@ -125,6 +125,14 @@ class AccountingCoaSeeder
             $create('Prepaid Expenses', AccountingAccountType::CurrentAssets, 'prepaid_expenses', 'current_assets', '1180');
 
             $create('Furniture and Equipment', AccountingAccountType::FixedAssets, 'furniture_and_equipment', 'fixed_assets', '1510');
+            $create(
+                'Accumulated Depreciation',
+                AccountingAccountType::FixedAssets,
+                'accumulated_depreciation',
+                'fixed_assets',
+                '1590',
+                'Contra-asset: cumulative depreciation of fixed assets'
+            );
 
             // ── Liabilities ──────────────────────────────────────────────────
             $create('Accounts Payable', AccountingAccountType::AccountsPayable, 'accounts_payable', 'current_liabilities', '2110');
@@ -169,7 +177,32 @@ class AccountingCoaSeeder
             $create('Maintenance and Repairs', AccountingAccountType::Expenses, 'maintenance_expense', 'expenses_parent', '6700');
             $create('Transport Expense', AccountingAccountType::Expenses, 'transport_expense', 'expenses_parent', '6800');
             $create('Bank Charges', AccountingAccountType::Expenses, 'bank_charges', 'expenses_parent', '6850');
+            $create(
+                'Depreciation Expense',
+                AccountingAccountType::Expenses,
+                'depreciation_expense',
+                'expenses_parent',
+                '6860',
+                'Periodic depreciation of fixed assets'
+            );
+            $create(
+                'Loss on Asset Disposal',
+                AccountingAccountType::OtherExpense,
+                'loss_on_asset_disposal',
+                'expenses_parent',
+                '6870',
+                'Loss when disposing fixed assets below book value'
+            );
             $create('Uncategorised Expense', AccountingAccountType::OtherExpense, 'uncategorised_expense', 'expenses_parent', '6900');
+
+            $create(
+                'Gain on Asset Disposal',
+                AccountingAccountType::OtherIncome,
+                'gain_on_asset_disposal',
+                'income_parent',
+                '4850',
+                'Gain when disposing fixed assets above book value'
+            );
         });
     }
 
